@@ -5,9 +5,9 @@ export const connectDb = async (): Promise<void> => {
 
     try {
 
-        await mongoose.connect(
-            process.env.MONGODB_URL!
-        );
+        await mongoose.connect(process.env.MONGODB_URL!, {
+            dbName: "Digione",
+        });
 
         console.log("MongoDB Connected");
 

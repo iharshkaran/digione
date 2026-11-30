@@ -22,6 +22,7 @@ import { type RootState } from "@/redux/store";
 import api from "@/utils/axios";
 import { toast } from "sonner";
 import { updatePartner } from "@/redux/publicPartnerSlice";
+import { useOrders } from "@/hooks/useOrders";
 
 
 // ==========================================
@@ -39,6 +40,7 @@ interface AdminProps {
 export default function Admin({
   admin,
 }: AdminProps) {
+  useOrders("admin");
   const dispatch = useDispatch();
 
     const partners = useSelector(
@@ -236,7 +238,8 @@ const handlePaymentSuccess = async (
                     </div>
 
 
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
 
               <Button
                 variant={
@@ -279,6 +282,7 @@ const handlePaymentSuccess = async (
 
               </Button>
 
+              </div>
             </div>
 
           </div>

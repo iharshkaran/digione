@@ -9,6 +9,7 @@ import publicPartnerReducer
     from "./publicPartnerSlice";
 
 import orderReducer from "./orderSlice"
+import cartReducer from "./cartSlice";
 export const store = configureStore({
 
     reducer:{
@@ -24,8 +25,21 @@ export const store = configureStore({
             publicPartnerReducer,
 
         orders: orderReducer,
+        cart: cartReducer,
     }
 
+});
+
+store.subscribe(() => {
+    try {
+        if (window.localStorage.getItem("sellora-cart-persistence") === "false") {
+            window.localStorage.removeItem("sellora-cart");
+        } else {
+            window.localStorage.setItem("sellora-cart", JSON.stringify(store.getState().cart.items));
+        }
+    } catch {
+        // Keep cart operations available during this session if browser storage is blocked.
+    }
 });
 
 

@@ -1,66 +1,41 @@
-import { useCallback, useEffect } from "react";
-import { useDispatch} from "react-redux";
-
-
-
-import {
-    setOrders,
-    
-} from "@/redux/orderSlice";
-
+import { useCallback, useEffect, useState } from "react";
+import { useDispatch } from "react-redux";
+import { setOrders } from "@/redux/orderSlice";
+import type { AppDispatch } from "@/redux/store";
 import api from "@/utils/axios";
 
+export type OrderScope = "buyer" | "partner" | "admin";
 
+const ORDER_ENDPOINTS: Record<OrderScope, string> = {
+  buyer: "/api/order/mine",
+  partner: "/api/order/partner",
+  admin: "/api/order/all",
+};
 
+export function useOrders(scope: OrderScope) {
+  const dispatch = useDispatch<AppDispatch>();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-export function useOrders() {
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    dispatch(setOrders([]));
+    try {
+      const { data } = await api.get(ORDER_ENDPOINTS[scope]);
+      if (!data.success) throw new Error(data.message ?? "Could not load orders.");
+      dispatch(setOrders(data.orders ?? []));
+    } catch (requestError: any) {
+      setError(requestError?.response?.data?.message ?? requestError?.message ?? "Could not load orders.");
+      dispatch(setOrders([]));
+    } finally {
+      setLoading(false);
+    }
+  }, [dispatch, scope]);
 
-    const dispatch = useDispatch();
+  useEffect(() => {
+    void fetchOrders();
+  }, [fetchOrders]);
 
-
-    const fetchOrders = useCallback(
-        async () => {
-
-            try {
-
-                
-
-                const { data } =
-                    await api.get(
-                        "/api/order/all"
-                    );
-
-
-
-
-                if (data.success) {
-
-                    dispatch(
-                        setOrders(
-                            data.orders
-                        )
-                    );
-
-                }
-
-            }
-            catch (error) {
-
-                console.log(
-                    "Fetch orders error:",
-                    error
-                );
-
-            }
-
-        },
-        [dispatch]
-    );
-
-
-    useEffect(() => {
-
-        fetchOrders();
-
-    }, [fetchOrders]);
+  return { loading, error, refetch: fetchOrders };
 }

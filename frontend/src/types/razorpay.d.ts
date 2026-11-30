@@ -15,6 +15,10 @@ interface RazorpayOptions {
     color?: string;
   };
 
+  modal?: {
+    ondismiss?: () => void;
+  };
+
   handler: (response: {
     razorpay_order_id: string;
     razorpay_payment_id: string;

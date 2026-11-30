@@ -9,11 +9,9 @@ import { FaInstagram } from "react-icons/fa";
 import { FaLinkedin } from "react-icons/fa6";
 import { FaGithub } from "react-icons/fa";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { CategoryThumbnail, PRODUCT_TYPE_META } from "@/components/product/Productmeta";
+import MarketplaceProductCard from "@/components/product/MarketplaceProductCard";
 import type { Product } from "@/components/product/Types";
 import type { IUser } from "@/App";
-import logo from "../assets/logo.png";
 import { usePublicPartners, usePublicProducts } from "@/hooks/usePublicData";
 
 // Loosely typed selector shape — adjust to your real RootState if you prefer.
@@ -97,28 +95,6 @@ const partnerProducts = partner
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Header */}
-      <header className="border-b bg-white">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <img
-              src={logo}
-              alt="SelloraAI logo"
-              className="h-6 w-6 rounded-sm object-contain shrink-0"
-            />
-            <span className="text-base sm:text-lg font-semibold tracking-tight truncate">
-              SelloraAI
-            </span>
-          </div>
-          <Button
-            onClick={() => navigate("/")}
-            size="sm"
-            className="bg-indigo-600 hover:bg-indigo-700 shrink-0"
-          >
-            <span className="hidden sm:inline">Add Your Own Product</span>
-            <span className="sm:hidden">List Product</span>
-          </Button>
-        </div>
-      </header>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         {/* Profile hero */}
@@ -182,68 +158,14 @@ const partnerProducts = partner
             <p className="text-slate-400 text-sm">This creator hasn&apos;t listed any products yet.</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-              {partnerProducts.map((product) => {
-                const typeMeta = PRODUCT_TYPE_META[product.type];
-
-                return (
-                  <div
-                    key={product._id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() =>
-                      window.open(
-                        `/product/${product.slug}`,
-                        "_blank",
-                        "noopener,noreferrer"
-                      )
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        window.open(
-                          `/product/${product.slug}`,
-                          "_blank",
-                          "noopener,noreferrer"
-                        );
-                      }
-                    }}
-                    className="rounded-2xl border bg-white overflow-hidden cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all"
-                  >
-                    <div className="relative h-36 sm:h-40 w-full">
-                      <CategoryThumbnail type={product.type} fill className="rounded-none" />
-                    </div>
-
-                    <div className="p-4 sm:p-5 space-y-2">
-                      <Badge className={`${typeMeta?.className} hover:${typeMeta?.className}`}>
-                        {typeMeta?.label ?? product.type}
-                      </Badge>
-
-                      <h3 className="font-semibold text-slate-900 leading-snug">
-                        {product.title}
-                      </h3>
-
-                      <p className="text-sm text-slate-500 line-clamp-2">{product.description}</p>
-
-                      <div className="flex items-center justify-between pt-2">
-                        <p className="text-lg font-bold text-slate-900">₹{product.price}</p>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            window.open(
-                              `/product/${product.slug}`,
-                              "_blank",
-                              "noopener,noreferrer"
-                            );
-                          }}
-                        >
-                          View Product
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+              {partnerProducts.map((product) => (
+                <MarketplaceProductCard
+                  key={product._id}
+                  product={product}
+                  creatorName={partner.name}
+                  onClick={() => navigate(`/products/${product.slug}`)}
+                />
+              ))}
             </div>
           )}
         </div>

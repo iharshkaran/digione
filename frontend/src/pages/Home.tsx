@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
     Dialog,
     DialogContent,
@@ -14,11 +13,15 @@ import {
     LayoutTemplate,
     BookOpen,
     MessageSquare,
-    Menu,
-    X,
-    LogOut,
     type LucideIcon,
     Contact,
+    Search,
+    ArrowRight,
+    ShieldCheck,
+    Zap,
+    Store,
+    Eye,
+    EyeOff,
 } from "lucide-react";
 import heroImage from "../assets/image.png";
 import logo from "../assets/logo.png";
@@ -29,10 +32,13 @@ import api from "@/utils/axios";
 
 import { useDispatch, useSelector } from "react-redux";
 import { type AppDispatch, type RootState } from "@/redux/store";
-import { logoutUser, setUser } from "@/redux/userSlice";
-import { useNavigate } from "react-router-dom";
+import { setUser } from "@/redux/userSlice";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import type { IAdmin } from "@/App";
+import type { Product } from "@/components/product/Types";
+import MarketplaceProductCard from "@/components/product/MarketplaceProductCard";
+import { Input } from "@/components/ui/input";
 
 // ---------------------------------------------
 // Types
@@ -60,52 +66,81 @@ const categories: Category[] = [
     { title: "AI Prompts", icon: MessageSquare },
 ];
 
+const categoryTypes = ["course", "source-code", "template", "ebook", "ai-prompt"] as const;
+
 const steps: Step[] = [
     {
         number: 1,
-        title: "Explore Products",
-        desc: "Browse thousands of high-quality digital assets across multiple categories.",
+        title: "Find your product",
+        desc: "Browse digital products by category or search for what you need.",
     },
     {
         number: 2,
-        title: "Purchase Instantly",
-        desc: "Secure checkout and immediate access to your downloaded files or links.",
+        title: "Pay securely",
+        desc: "Complete your purchase through the secure checkout.",
     },
     {
         number: 3,
-        title: "Sell & Earn",
-        desc: "Join as a creator, upload your work, and start generating passive income.",
+        title: "Get digital access",
+        desc: "Receive your purchased product links by email after payment.",
     },
 ];
 
 // Demo user (login ke baad yehi data set hota hai). Real app me ye Firebase se aayega.
-
-// naam se initials nikalne ke liye helper (avatar fallback ke liye)
-function getInitials(name: string): string {
-    return name
-        .split(" ")
-        .map((part) => part[0])
-        .join("")
-        .toUpperCase();
-}
 
 // small helper: fade-up animation jo scroll pe trigger hoga
 const fadeUp = {
     hidden: { opacity: 0, y: 24 },
     show: { opacity: 1, y: 0, transition: { duration: 0.5 } },
 };
+
 interface AdminProps {
   admin: IAdmin| null;
 }
 export default function Home({
   admin,
 }: AdminProps) {
-    const [menuOpen, setMenuOpen] = useState<boolean>(false); // mobile nav toggle
-    const [modalOpen, setModalOpen] = useState<boolean>(false); // login modal toggle
+    const [searchParams] = useSearchParams();
+    const [modalOpen, setModalOpen] = useState<boolean>(() => ["login", "signup", "forgot"].includes(searchParams.get("auth") ?? ""));
+    const [authMode, setAuthMode] = useState<"login" | "register" | "forgot" | "otp">(searchParams.get("auth") === "signup" ? "register" : searchParams.get("auth") === "forgot" ? "forgot" : "login");
+    const [authName, setAuthName] = useState("");
+    const [authEmail, setAuthEmail] = useState("");
+    const [authPassword, setAuthPassword] = useState("");
+    const [authBusy, setAuthBusy] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
     const dispatch = useDispatch<AppDispatch>()
     const navigate = useNavigate()
     // logged-in user ka data (null = logged out)
     const { user } = useSelector((state: RootState) => state.user);
+    const products = useSelector((state: RootState) => state.publicProducts.products);
+    const creators = useSelector((state: RootState) => state.publicPartners.partners);
+    const [searchTerm, setSearchTerm] = useState("");
+    useEffect(() => {
+        const requestedMode = searchParams.get("auth");
+        if (requestedMode === "login" || requestedMode === "signup" || requestedMode === "forgot") {
+            setAuthMode(requestedMode === "signup" ? "register" : requestedMode);
+            setModalOpen(true);
+        }
+    }, [searchParams]);
+    const featuredProducts: Product[] = products
+        .filter((product) => product.status === "published")
+        .slice(0, 4);
+
+    const handleProductSearch = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const query = searchTerm.trim();
+        navigate(query ? `/products?q=${encodeURIComponent(query)}` : "/products");
+    };
+    const handleStartSelling = () => {
+        if (user?.role === "partner") {
+            navigate("/seller");
+        } else if (user?.role === "buyer") {
+            navigate("/seller/onboarding");
+        } else if (!user) {
+            setAuthMode("register");
+            setModalOpen(true);
+        }
+    };
     const handleGoogleLogin = async () => {
 
         try {
@@ -144,120 +179,43 @@ export default function Home({
 
     }
 
-    const handleLogout = async () => {
+    const handleEmailAuth = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        setAuthBusy(true);
         try {
-            const response = await api.get("/api/auth/logout")
-
-            if (response.data.success) {
-
-                dispatch(
-                    logoutUser()
-                );
-
+            if (authMode === "forgot") {
+                const { data } = await api.post("/api/auth/forgot-password", { email: authEmail });
+                toast.success(data.message);
+                return;
             }
-            toast.success("Logout Successfully.")
-        } catch (error) {
-            console.log(error)
-            toast.error("Logout Error.")
+            if (authMode === "register") {
+                const { data } = await api.post("/api/auth/register", { name: authName, email: authEmail, password: authPassword });
+                toast.success(data.message);
+                setAuthPassword("");
+                setAuthMode("otp");
+                return;
+            }
+            if (authMode === "otp") {
+                const { data } = await api.post("/api/auth/verify-email", { email: authEmail, otp: authPassword });
+                toast.success(data.message);
+                setAuthMode("login");
+                setAuthPassword("");
+                return;
+            }
+            const { data } = await api.post("/api/auth/login/email", { email: authEmail, password: authPassword });
+            dispatch(setUser(data.user));
+            setModalOpen(false);
+            setAuthPassword("");
+            toast.success("Signed in successfully.");
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message ?? "Authentication failed.");
+        } finally {
+            setAuthBusy(false);
         }
-    }
-
+    };
 
     return (
         <div className="min-h-screen w-full bg-white text-slate-900">
-            {/* ---------------- Header ---------------- */}
-            <header className="sticky top-0 z-50 border-b border-slate-100 bg-white/80 backdrop-blur">
-                <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-                    {/* Logo: image + name */}
-                    <div className="flex items-center gap-2">
-                        <img
-                            src={logo}
-                            alt="SelloraAI logo"
-                            className="h-6 w-6 rounded-sm object-contain"
-                        />
-                        <span className="text-lg font-semibold tracking-tight">SelloraAI</span>
-                    </div>
-
-                    {/* Right side: user info + logout OR sign in button */}
-                    <div className="hidden items-center gap-3 md:flex">
-                        {user ? (
-                            <div className="flex items-center gap-3">
-                                <div className="flex items-center gap-2">
-                                    <Avatar className="h-8 w-8">
-                                        <AvatarFallback className="bg-indigo-100 text-xs font-medium text-indigo-600">
-                                            {getInitials(user?.name)}
-                                        </AvatarFallback>
-                                    </Avatar>
-                                    <span className="text-sm font-medium text-slate-700">
-                                        {user?.name}
-                                    </span>
-                                </div>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="gap-1.5"
-                                    onClick={handleLogout}
-                                >
-                                    <LogOut className="h-4 w-4" />
-                                    Logout
-                                </Button>
-                            </div>
-                        ) : (
-                            <Button
-                                className="bg-indigo-600 hover:bg-indigo-700"
-                                onClick={() => setModalOpen(true)}
-                            >
-                                Sign In
-                            </Button>
-                        )}
-                    </div>
-
-                    {/* Mobile menu toggle */}
-                    <button
-                        className="md:hidden"
-                        onClick={() => setMenuOpen((open) => !open)}
-                        aria-label="Toggle menu"
-                    >
-                        {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-                    </button>
-                </div>
-
-                {/* Mobile nav panel */}
-                {menuOpen && (
-                    <div className="flex flex-col gap-4 border-t border-slate-100 px-4 py-4 sm:px-6 md:hidden">
-                        {user ? (
-                            <>
-                                <div className="flex items-center gap-2">
-                                    <Avatar className="h-8 w-8">
-                                        <AvatarFallback className="bg-indigo-100 text-xs font-medium text-indigo-600">
-                                            {getInitials(user.name)}
-                                        </AvatarFallback>
-                                    </Avatar>
-                                    <span className="text-sm font-medium text-slate-700">
-                                        {user.name}
-                                    </span>
-                                </div>
-                                <Button
-                                    variant="outline"
-                                    className="w-full gap-1.5"
-                                    onClick={handleLogout}
-                                >
-                                    <LogOut className="h-4 w-4" />
-                                    Logout
-                                </Button>
-                            </>
-                        ) : (
-                            <Button
-                                className="w-full bg-indigo-600 hover:bg-indigo-700"
-                                onClick={() => setModalOpen(true)}
-                            >
-                                Sign In
-                            </Button>
-                        )}
-                    </div>
-                )}
-            </header>
-
             {/* ---------------- Hero ---------------- */}
             <section className="bg-gradient-to-br from-indigo-50 via-white to-cyan-50">
                 <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 md:grid-cols-2 md:gap-12">
@@ -269,28 +227,43 @@ export default function Home({
                         className="space-y-6 text-center md:text-left"
                     >
                         <span className="inline-block rounded-full bg-indigo-100 px-3 py-1 text-xs font-medium tracking-wide text-indigo-600">
-                            PREMIUM MARKETPLACE
+                            DIGITAL PRODUCT MARKETPLACE
                         </span>
                         <h1 className="text-2xl font-semibold leading-tight text-slate-900 sm:text-3xl md:text-4xl">
-                            Discover Premium Digital Products Built by Creators
+                            Digital products to move your next idea forward.
                         </h1>
                         <p className="mx-auto max-w-md text-slate-600 md:mx-0">
-                            Buy courses, source codes, templates, AI prompts, ebooks and digital
-                            assets from trusted creators. Elevate your projects with top-tier
-                            resources.
+                            Find practical courses, templates, source code, ebooks and AI prompts
+                            made by independent creators.
                         </p>
+                        <form onSubmit={handleProductSearch} className="mx-auto flex max-w-lg gap-2 md:mx-0">
+                            <div className="relative min-w-0 flex-1">
+                                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                                <input
+                                    value={searchTerm}
+                                    onChange={(event) => setSearchTerm(event.target.value)}
+                                    placeholder="What are you looking for?"
+                                    aria-label="Search digital products"
+                                    className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                                />
+                            </div>
+                            <Button type="submit" className="h-11 bg-indigo-600 px-5 hover:bg-indigo-700">
+                                Search
+                            </Button>
+                        </form>
                         <div className="flex flex-wrap justify-center gap-3 pt-2 md:justify-start">
-                            {/* Logged in ho toh "Start selling", nahi toh "Become a Partner" (login modal kholta hai) */}
-                            {user ? (
-                                <Button onClick={()=>navigate("/partner")} className="bg-indigo-600 px-6 hover:bg-indigo-700">
-                                    Start selling your digital products
-                                </Button>
+                            <Button
+                                variant="outline"
+                                className="border-indigo-200 bg-white px-6 text-indigo-700 hover:bg-indigo-50"
+                                onClick={() => navigate("/products")}
+                            >
+                                Explore Products
+                            </Button>
+                            {user?.role === "admin" ? (
+                                <Button onClick={() => navigate("/admin")} className="bg-indigo-600 px-6 hover:bg-indigo-700">Admin dashboard</Button>
                             ) : (
-                                <Button
-                                    className="bg-indigo-600 px-6 hover:bg-indigo-700"
-                                    onClick={() => setModalOpen(true)}
-                                >
-                                    Become a Partner
+                                <Button onClick={handleStartSelling} className="bg-indigo-600 px-6 hover:bg-indigo-700">
+                                    {user?.role === "partner" ? "Open seller dashboard" : "Start selling"}
                                 </Button>
                             )}
                         </div>
@@ -312,6 +285,23 @@ export default function Home({
                 </div>
             </section>
 
+            <section className="border-b border-slate-100 bg-white">
+                <div className="mx-auto grid max-w-6xl grid-cols-1 divide-y divide-slate-100 px-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-6">
+                    <div className="flex items-center justify-center gap-3 py-5 sm:justify-start sm:pr-6">
+                        <ShieldCheck className="h-5 w-5 text-indigo-600" />
+                        <span className="text-sm font-medium text-slate-700">Secure checkout</span>
+                    </div>
+                    <div className="flex items-center justify-center gap-3 py-5 sm:px-6">
+                        <Zap className="h-5 w-5 text-indigo-600" />
+                        <span className="text-sm font-medium text-slate-700">Digital access after purchase</span>
+                    </div>
+                    <div className="flex items-center justify-center gap-3 py-5 sm:justify-end sm:pl-6">
+                        <Store className="h-5 w-5 text-indigo-600" />
+                        <span className="text-sm font-medium text-slate-700">Independent creators</span>
+                    </div>
+                </div>
+            </section>
+
             {/* ---------------- Popular Categories ---------------- */}
             <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
                 <motion.div
@@ -323,7 +313,7 @@ export default function Home({
                 >
                     <h2 className="text-lg font-semibold text-slate-900">Popular Categories</h2>
                     <p className="mt-2 text-sm text-slate-500">
-                        Explore our curated selection of high-quality digital assets.
+                            Browse products by the kind of resource you need.
                     </p>
                 </motion.div>
 
@@ -332,13 +322,15 @@ export default function Home({
                     {categories.map((cat, i) => {
                         const Icon = cat.icon;
                         return (
-                            <motion.div
+                            <motion.button
+                                type="button"
                                 key={cat.title}
                                 initial="hidden"
                                 whileInView="show"
                                 viewport={{ once: true, amount: 0.3 }}
                                 variants={fadeUp}
                                 transition={{ delay: i * 0.06 }}
+                                onClick={() => navigate(`/products?category=${categoryTypes[i]}`)}
                                 className="flex w-28 flex-col items-center gap-2 rounded-xl border bg-slate-50 px-4 py-5 text-center transition-colors sm:w-32 
                   
                     hover:border-indigo-200 bg-indigo-50
@@ -356,9 +348,46 @@ export default function Home({
                                 >
                                     {cat.title}
                                 </span>
-                            </motion.div>
+                            </motion.button>
                         );
                     })}
+                </div>
+            </section>
+
+            {/* ---------------- Featured Products ---------------- */}
+            <section className="bg-slate-50 py-16 sm:py-20">
+                <div className="mx-auto max-w-6xl px-4 sm:px-6">
+                    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+                        <div>
+                            <p className="text-sm font-semibold uppercase tracking-wider text-indigo-600">Discover something useful</p>
+                            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">Latest products</h2>
+                            <p className="mt-2 text-sm text-slate-500">Explore what creators are offering on SelloraAI.</p>
+                        </div>
+                        <Button variant="outline" onClick={() => navigate("/products")} className="gap-2">
+                            View all products <ArrowRight className="h-4 w-4" />
+                        </Button>
+                    </div>
+
+                    {featuredProducts.length > 0 ? (
+                        <div className={featuredProducts.length === 1 ? "flex justify-center" : "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"}>
+                            {featuredProducts.map((product) => (
+                                <MarketplaceProductCard
+                                    key={product._id ?? product.slug}
+                                    product={product}
+                                    creatorName={creators.find((creator) => creator._id === product.partnerId)?.name}
+                                    onClick={() => navigate(`/products/${product.slug}`)}
+                                />
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+                            <h3 className="font-semibold text-slate-800">New products are on the way</h3>
+                            <p className="mt-2 text-sm text-slate-500">Browse the marketplace to see available digital products.</p>
+                            <Button className="mt-5 bg-indigo-600 hover:bg-indigo-700" onClick={() => navigate("/products")}>
+                                Explore products
+                            </Button>
+                        </div>
+                    )}
                 </div>
             </section>
 
@@ -408,6 +437,27 @@ export default function Home({
                 </div>
             </section>
 
+            {/* ---------------- Seller Callout ---------------- */}
+            {user?.role !== "admin" && <section className="px-4 py-16 sm:px-6 sm:py-20">
+                <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 rounded-3xl bg-indigo-600 px-6 py-10 text-white sm:px-10 md:flex-row md:items-center">
+                    <div className="max-w-2xl">
+                        <p className="text-sm font-semibold uppercase tracking-wider text-indigo-200">For creators</p>
+                        <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Turn your digital work into a product.</h2>
+                        <p className="mt-3 text-sm leading-6 text-indigo-100 sm:text-base">
+                            Set up your creator profile, publish digital products and manage sales from one dashboard.
+                        </p>
+                    </div>
+                    <Button
+                        variant="secondary"
+                        className="shrink-0 gap-2"
+                        onClick={handleStartSelling}
+                    >
+                        {user?.role === "partner" ? "Open seller dashboard" : "Start selling"}
+                        <ArrowRight className="h-4 w-4" />
+                    </Button>
+                </div>
+            </section>}
+
             {/* ---------------- Footer (simple, bina links ke) ---------------- */}
             <footer className="bg-slate-950 py-12 text-slate-300">
                 <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 text-center sm:px-6">
@@ -421,8 +471,7 @@ export default function Home({
                     </div>
 
                     <p className="max-w-sm text-sm text-slate-400">
-                        The premier infrastructure for AI-driven commerce. Empowering creators
-                        globally.
+                        A marketplace to discover and sell digital products.
                     </p>
 
                     <div className="flex text-sm item-center justify-center gap-2 text-slate-400">
@@ -432,7 +481,7 @@ export default function Home({
                     </div>
 
                     <div className="mt-4 w-full border-t border-slate-800 pt-6 text-xs text-slate-500">
-                        © 2024 SelloraAI. All rights reserved.
+                        © {new Date().getFullYear()} SelloraAI. All rights reserved.
                     </div>
                 </div>
             </footer>
@@ -451,18 +500,36 @@ export default function Home({
                         </DialogTitle>
                     </DialogHeader>
 
-                    <Button
+                    {(authMode === "login" || authMode === "register") && <Button
                         variant="outline"
                         className="mt-2 w-full gap-2"
                         onClick={handleGoogleLogin}
                     >
                         <FcGoogle className="h-4 w-4" />
                         Continue with Google
-                    </Button>
+                    </Button>}
 
-                    <p className="mt-4 text-center text-xs text-slate-400">
-                        Secure authentication by Firebase
-                    </p>
+                    {(authMode === "login" || authMode === "register") && <div className="relative py-1 text-center text-xs text-slate-400"><span className="bg-white px-2">or continue with email</span></div>}
+                    <form className="space-y-3" onSubmit={handleEmailAuth}>
+                        {authMode === "register" && <Input value={authName} onChange={(event) => setAuthName(event.target.value)} placeholder="Your name" autoComplete="name" required />}
+                        {authMode !== "otp" && <Input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="Email address" autoComplete="email" required />}
+                        {authMode === "otp" && <p className="text-center text-sm text-slate-600">Enter the 6-digit code sent to <strong>{authEmail}</strong>.</p>}
+                        {authMode === "otp" ? <Input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={authPassword} onChange={(event) => setAuthPassword(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit verification code" autoComplete="one-time-code" required /> : authMode !== "forgot" && <div className="relative"><Input type={showPassword ? "text" : "password"} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Password (at least 8 characters)" autoComplete={authMode === "register" ? "new-password" : "current-password"} minLength={8} required className="pr-11" /><button type="button" className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div>}
+                        <Button type="submit" className="w-full bg-indigo-600 hover:bg-indigo-700" disabled={authBusy}>
+                            {authBusy ? "Please wait…" : authMode === "register" ? "Create account" : authMode === "otp" ? "Verify email" : authMode === "forgot" ? "Send reset link" : "Sign in with email"}
+                        </Button>
+                    </form>
+                    <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-indigo-600">
+                        {authMode === "login" && <button type="button" onClick={() => setAuthMode("forgot")}>Forgot password?</button>}
+                        {authMode !== "otp" && <button type="button" onClick={() => setAuthMode(authMode === "register" ? "login" : "register")}>
+                            {authMode === "register" ? "Already have an account? Sign in" : "Create an account"}
+                        </button>
+                        }
+                        {authMode === "forgot" && <button type="button" onClick={() => setAuthMode("login")}>Back to sign in</button>}
+                        {authMode === "otp" && <button type="button" onClick={() => setAuthMode("register")}>Back</button>}
+                    </div>
+
+                    <p className="mt-4 text-center text-xs text-slate-400">Verification codes and password reset emails are sent securely.</p>
                 </DialogContent>
             </Dialog>
         </div>

@@ -8,6 +8,7 @@ interface ProductPreviewCardProps {
   type: ProductType | "";
   description: string;
   status: ProductStatus;
+  thumbnailUrl?: string;
 }
 
 /**
@@ -20,13 +21,14 @@ export default function ProductPreviewCard({
   type,
   description,
   status,
+  thumbnailUrl,
 }: ProductPreviewCardProps) {
   const meta = type ? PRODUCT_TYPE_META[type] : null;
 
   return (
     <div className="lg:sticky lg:top-6 rounded-xl border bg-white shadow-sm overflow-hidden">
       <div className="h-28 sm:h-32 bg-slate-50 flex items-center justify-center overflow-hidden">
-        {type ? (
+        {thumbnailUrl ? <img src={thumbnailUrl} alt="Product thumbnail preview" className="h-full w-full object-cover" /> : type ? (
           <CategoryThumbnail type={type} fill showIconBadge />
         ) : (
           <div className="h-16 w-16 rounded-xl bg-slate-100" />
@@ -56,7 +58,7 @@ export default function ProductPreviewCard({
         <p className="text-xs text-slate-400">{meta?.label ?? "No category selected"}</p>
 
         <p className="text-xl font-bold text-slate-900">
-          ${Number.isFinite(price) ? price.toFixed(2) : "0.00"}
+          ₹{Number.isFinite(price) ? price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}
         </p>
 
         {description && (

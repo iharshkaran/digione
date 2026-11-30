@@ -3,7 +3,6 @@ import {
   Search,
   Filter,
   Plus,
-  MoreHorizontal,
   Pencil,
   Trash2,
   Share2,
@@ -12,12 +11,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { CategoryIcon} from "./Productmeta";
 import type { Product } from "./Types";
 import { toast } from "sonner";
@@ -148,7 +141,7 @@ export default function ProductsList({
                           size="sm"
                           className="h-8 gap-1.5 text-xs"
                           onClick={async () => {
-                            const url = `${window.location.origin}/product/${product.slug}`;
+                            const url = `${window.location.origin}/products/${product.slug}`;
 
                             try {
                               await navigator.clipboard.writeText(url);
@@ -171,7 +164,7 @@ export default function ProductsList({
                           title="Open product"
                           onClick={() =>
                             window.open(
-                              `/product/${product.slug}`,
+                              `/products/${product.slug}`,
                               "_blank",
                               "noopener,noreferrer"
                             )
@@ -181,41 +174,24 @@ export default function ProductsList({
                         </Button>
                       )}
 
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          className="
-          h-8 w-8
-          inline-flex
-          items-center
-          justify-center
-          rounded-md
-          text-slate-400
-          hover:bg-slate-100
-          hover:text-slate-600
-        "
-                        >
-                          <MoreHorizontal className="h-4 w-4" />
-                        </DropdownMenuTrigger>
-
-                        <DropdownMenuContent align="end">
-
-                          <DropdownMenuItem
-                            onClick={() => onEditClick(product)}
-                          >
-                            <Pencil className="h-3.5 w-3.5 mr-2" />
-                            Edit
-                          </DropdownMenuItem>
-
-                          <DropdownMenuItem
-                            onClick={() => onDeleteClick(product)}
-                            className="text-red-600 focus:text-red-600"
-                          >
-                            <Trash2 className="h-3.5 w-3.5 mr-2" />
-                            Delete
-                          </DropdownMenuItem>
-
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 gap-1.5 text-xs"
+                        onClick={() => onEditClick(product)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 gap-1.5 border-red-200 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                        onClick={() => onDeleteClick(product)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </Button>
 
                     </div>
                   </td>

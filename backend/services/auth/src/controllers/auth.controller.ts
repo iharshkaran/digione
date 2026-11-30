@@ -14,6 +14,7 @@ interface LoginRequest {
     token: string;
 }
 
+const PUBLIC_PARTNERS_CACHE_KEY = "public:partners:v2";
 
 
 export const login = async (
@@ -36,6 +37,21 @@ export const login = async (
 
         if (!user) {
 
+            // Link an existing email/password account only when Firebase has
+            // verified ownership of the same email address.
+            user = decoded.email && decoded.email_verified
+                ? await User.findOne({ email: decoded.email.toLowerCase() })
+                : null;
+
+            if (user) {
+                user.firebaseUid = decoded.uid;
+                user.isEmailVerified = true;
+                await user.save();
+            }
+        }
+
+        if (!user) {
+
             user = await User.create({
 
                 firebaseUid: decoded.uid,
@@ -43,10 +59,19 @@ export const login = async (
                 email: decoded.email || "",
 
                 name: decoded.name || "",
+                isEmailVerified: decoded.email_verified ?? true,
 
 
             });
 
+        }
+
+        if (!user.isEmailVerified) {
+            return res.status(403).json({ success: false, message: "Please verify your email before signing in." });
+        }
+
+        if (!user.isActive) {
+            return res.status(403).json({ success: false, message: "This account is deactivated." });
         }
 
 
@@ -370,6 +395,57 @@ export const getPartnerProfile = async (
             message
         });
 
+    }
+};
+
+// ==========================================
+// OPT IN TO SELLING
+// ==========================================
+export const becomeSeller = async (req: Request, res: Response) => {
+    try {
+        const sessionId = req.cookies?.session;
+        if (!sessionId) {
+            return res.status(401).json({ success: false, message: "Sign in before starting a seller account." });
+        }
+
+        const session = await redis.get(`session:${sessionId}`);
+        if (!session) {
+            return res.status(401).json({ success: false, message: "Your session has expired. Please sign in again." });
+        }
+
+        const { userId } = JSON.parse(session) as { userId?: string };
+        if (!userId) return res.status(401).json({ success: false, message: "Invalid session." });
+
+        const user = await User.findById(userId);
+        if (!user || !user.isActive) {
+            return res.status(403).json({ success: false, message: "This account cannot start selling." });
+        }
+        if (user.role === "admin") {
+            return res.status(403).json({ success: false, message: "Administrator accounts do not need seller onboarding." });
+        }
+
+        user.role = "partner";
+        await user.save();
+
+        await redis.set(`session:${sessionId}`, JSON.stringify({
+            userId: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+        }), "EX", 60 * 60 * 24 * 7);
+        await Promise.all([
+            redis.del(`partner:${userId}`),
+            redis.del(PUBLIC_PARTNERS_CACHE_KEY),
+        ]);
+
+        return res.json({
+            success: true,
+            message: "Seller account enabled. Finish your profile and payout details to publish products.",
+            user: user.toObject(),
+        });
+    } catch (error) {
+        console.error("Seller onboarding failed:", error);
+        return res.status(500).json({ success: false, message: "Could not start your seller account." });
     }
 };
 
@@ -733,7 +809,7 @@ export const updatePartnerProfile = async (
 
         // Public partners cache invalidate
 await redis.del(
-    "public:partners"
+    PUBLIC_PARTNERS_CACHE_KEY
 );
 
 
@@ -818,7 +894,7 @@ export const getAllPublicPartners = async (
 
         const cachedPartners =
             await redis.get(
-                "public:partners"
+                PUBLIC_PARTNERS_CACHE_KEY
             );
 
 
@@ -850,7 +926,7 @@ export const getAllPublicPartners = async (
         const partners =
             await User.find({
 
-                role: "partner",
+                role: { $in: ["partner", "admin"] },
 
                 "partnerProfile.slug": {
 
@@ -862,7 +938,7 @@ export const getAllPublicPartners = async (
 
             })
             .select(
-                "name partnerProfile email totalSales isActive totalRevenue paymentDetails" )
+                "name partnerProfile email totalSales isActive totalRevenue" )
             .lean();
 
 
@@ -872,7 +948,7 @@ export const getAllPublicPartners = async (
 
         await redis.set(
 
-            "public:partners",
+            PUBLIC_PARTNERS_CACHE_KEY,
 
             JSON.stringify(partners),
 
@@ -1013,7 +1089,7 @@ export const updatePartnerSale = async (
         // ======================================
 
         await redis.del(
-            "public:partners"
+            PUBLIC_PARTNERS_CACHE_KEY
         );
         await redis.del(`partner:${partnerId}`)
 
@@ -1069,6 +1145,10 @@ export const togglePartnerStatus = async (
 
     try {
 
+        if (String(req.headers["x-user-role"] ?? "") !== "admin") {
+            return res.status(403).json({ success: false, message: "Admin access is required." });
+        }
+
         const { partnerId } = req.params;
 
 
@@ -1107,16 +1187,18 @@ export const togglePartnerStatus = async (
         // TOGGLE STATUS
         // ==========================================
 
-        partner.isActive =
-            !partner.isActive;
+        const requestedStatus = req.body?.isActive;
+        partner.isActive = typeof requestedStatus === "boolean" ? requestedStatus : !partner.isActive;
 
 
         await partner.save();
 
          await redis.del(
-            "public:partners"
+            PUBLIC_PARTNERS_CACHE_KEY
         );
         await redis.del(`partner:${partnerId}`)
+        if (partner.isActive) await redis.del(`account:disabled:${partnerId}`);
+        else await redis.set(`account:disabled:${partnerId}`, "1", "EX", 60 * 60 * 24 * 30);
 
         // ==========================================
         // RESPONSE
@@ -1231,6 +1313,10 @@ export const resetPartnerRevenue = async (
 
   try {
 
+    if (String(req.headers["x-user-role"] ?? "") !== "admin") {
+      return res.status(403).json({ success: false, message: "Admin access is required." });
+    }
+
     const { partnerId } = req.params;
 
 
@@ -1266,7 +1352,7 @@ export const resetPartnerRevenue = async (
     await partner.save();
 
     await redis.del(
-            "public:partners"
+            PUBLIC_PARTNERS_CACHE_KEY
         );
         await redis.del(`partner:${partnerId}`)
 

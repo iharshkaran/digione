@@ -1,3 +1,4 @@
+import type { ProductLinkItem } from "@/components/product/Types";
 import {
     createSlice,
     type PayloadAction,
@@ -14,20 +15,22 @@ export interface Order {
 
     productPrice: number;
 
-    customerName: string;
+    customerName?: string;
 
-    customerEmail: string;
+    customerEmail?: string;
 
-    partnerEmail: string;
+    partnerEmail?: string;
 
     paymentStatus:
         | "pending"
         | "success"
         | "failed";
 
-    partnerAmount: number;
+    partnerAmount?: number;
 
-    adminAmount: number;
+    adminAmount?: number;
+
+    links?: ProductLinkItem[];
 
     createdAt: string;
 

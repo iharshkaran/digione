@@ -9,7 +9,11 @@ import {
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_APIKEY,
-  // add your firebase config data
+  authDomain: "digitalproduct-e9089.firebaseapp.com",
+  projectId: "digitalproduct-e9089",
+  storageBucket: "digitalproduct-e9089.firebasestorage.app",
+  messagingSenderId: "516182859482",
+  appId: "1:516182859482:web:1741d3d548108e248c8fe3"
 };
 
 
@@ -26,6 +30,7 @@ setPersistence(
 
 
 const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: "select_account" });
 
 
 export {

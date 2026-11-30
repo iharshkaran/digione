@@ -1,4 +1,4 @@
-import {useState } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import PartnerNav, {
@@ -21,6 +21,12 @@ import type { IAdmin, IUser } from "@/App";
 import Productpanel from "@/components/partner/Productpanel";
 import { useGetPartnerData } from "@/hooks/getPartnerData";
 import { toast } from "sonner";
+import { useLocation, useNavigate } from "react-router-dom";
+import RoutePlaceholder from "./RoutePlaceholder";
+import SellerOrdersPage from "./SellerOrdersPage";
+import SellerAnalyticsPage from "./SellerAnalyticsPage";
+import SellerReviewsPage from "./SellerReviewsPage";
+import SellerSettingsPage from "./SellerSettingsPage";
 
 interface AdminProps {
   admin: IAdmin| null;
@@ -30,6 +36,8 @@ export default function PartnerPage({
 }: AdminProps) {
   const [activeTab, setActiveTab] =
     useState<PartnerTab>("dashboard");
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const [saving, setSaving] = useState(false);
 
@@ -37,6 +45,8 @@ export default function PartnerPage({
 
  
 useGetPartnerData()
+  const routeTab: PartnerTab = location.pathname.includes("/products") ? "product" : location.pathname.includes("/profile") ? "profile" : "dashboard";
+  useEffect(() => setActiveTab(routeTab), [routeTab]);
   const partner = useSelector(
     (state: RootState) =>
       state.partner.partner
@@ -65,6 +75,13 @@ useGetPartnerData()
   if (partner.isActive === false) {
     return <DeactivatedNotice  admin={admin}/>;
   }
+
+  if (location.pathname === "/seller/orders") return <SellerOrdersPage />;
+  if (location.pathname === "/seller/analytics") return <SellerAnalyticsPage />;
+  if (location.pathname === "/seller/payouts") return <RoutePlaceholder title="Payouts" description="Payout history and requests will be shown here." />;
+  if (location.pathname === "/seller/coupons") return <RoutePlaceholder title="Seller coupons" description="Coupon creation and redemption are not connected yet." />;
+  if (location.pathname === "/seller/reviews") return <SellerReviewsPage />;
+  if (location.pathname === "/seller/settings") return <SellerSettingsPage />;
 
   const handleUpdateProfile = async (data: IUser) => {
   try {
@@ -136,6 +153,7 @@ useGetPartnerData()
       );
 
       setActiveTab("dashboard");
+      navigate("/seller");
     }
     toast.success("Profile Updated.")
 
@@ -184,7 +202,7 @@ useGetPartnerData()
     <div className="min-h-screen bg-slate-50">
       <PartnerNav
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={(tab) => { setActiveTab(tab); navigate(tab === "dashboard" ? "/seller" : tab === "product" ? "/seller/products" : "/seller/profile"); }}
       />
 
       {activeTab === "dashboard" && (
@@ -199,7 +217,7 @@ useGetPartnerData()
           partner={partner}
           onSave={handleUpdateProfile}
           onCancel={() =>
-            setActiveTab("dashboard")
+            navigate("/seller")
           }
           saving={saving}
         />

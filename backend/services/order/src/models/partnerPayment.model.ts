@@ -18,7 +18,19 @@ export interface IPartnerPayment
   amount: number;
 
   status:
-    | "success";
+    | "requested"
+    | "pending"
+    | "processing"
+    | "success"
+    | "failed";
+
+  method?: "upi" | "bank";
+
+  reference?: string;
+
+  providerId?: string;
+
+  processedAt?: Date;
 
   createdAt: Date;
 
@@ -58,13 +70,20 @@ const partnerPaymentSchema =
         min: 0,
       },
 
+      method: { type: String, enum: ["upi", "bank"] },
+
+      reference: { type: String, default: "", trim: true, maxlength: 160 },
+
+      providerId: { type: String, default: "", trim: true, maxlength: 100, index: true },
+
+      processedAt: { type: Date, default: null },
+
 
       status: {
         type: String,
-        enum: [
-          "success",
-        ],
-        default: "success",
+        enum: ["requested", "pending", "processing", "success", "failed"],
+        default: "requested",
+        index: true,
       },
 
     },
@@ -72,6 +91,8 @@ const partnerPaymentSchema =
       timestamps: true,
     }
   );
+
+partnerPaymentSchema.index({ partnerId: 1, createdAt: -1 });
 
 
 const PartnerPayment =

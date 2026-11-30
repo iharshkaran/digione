@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import api from "@/utils/axios";
@@ -30,6 +30,7 @@ export const usePublicProducts = () => {
         (state: RootState) =>
             state.publicProducts.products
     );
+    const [loading, setLoading] = useState(products.length === 0);
 
 
     useEffect(() => {
@@ -61,6 +62,8 @@ export const usePublicProducts = () => {
                     error
                 );
 
+            } finally {
+                setLoading(false);
             }
 
         };
@@ -72,6 +75,8 @@ export const usePublicProducts = () => {
 
             fetchProducts();
 
+        } else {
+            setLoading(false);
         }
 
     }, [
@@ -82,6 +87,7 @@ export const usePublicProducts = () => {
 
     return {
         products,
+        loading,
     };
 };
 

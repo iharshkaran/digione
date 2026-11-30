@@ -3,6 +3,12 @@ import mongoose, { Document, Schema } from "mongoose";
 
 export interface IOrder extends Document {
 
+    checkoutId?: mongoose.Types.ObjectId;
+
+    buyerId?: mongoose.Types.ObjectId;
+
+    receiptNumber?: string;
+
     productId: mongoose.Types.ObjectId;
 
     partnerId: mongoose.Types.ObjectId;
@@ -13,11 +19,16 @@ export interface IOrder extends Document {
 
     productPrice: number;
 
+    listPriceCents?: number;
+
+    priceCents?: number;
+
     // Product access links snapshot
 
 links: {
     title:string;
     url:string;
+    accessMode?: "view" | "download";
 }[];
 
 
@@ -72,6 +83,12 @@ partnerEmail:string;
 const orderSchema = new Schema<IOrder>(
 {
 
+    checkoutId: { type: Schema.Types.ObjectId, ref: "Checkout", index: true },
+
+    buyerId: { type: Schema.Types.ObjectId, ref: "User", index: true },
+
+    receiptNumber: { type: String, trim: true, index: true },
+
     productId: {
         type: Schema.Types.ObjectId,
         required: true,
@@ -98,6 +115,10 @@ const orderSchema = new Schema<IOrder>(
         required:true
     },
 
+    listPriceCents: { type: Number, min: 0 },
+
+    priceCents: { type: Number, min: 0 },
+
     partnerEmail:{
     type:String,
     required:true,
@@ -118,6 +139,12 @@ links:[
             type:String,
             required:true,
             trim:true
+        },
+
+        accessMode:{
+            type:String,
+            enum:["view", "download"],
+            default:"view"
         }
     }
 ],

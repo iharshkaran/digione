@@ -18,6 +18,7 @@ import { Button } from "../ui/button";
 
 import { useSelector } from "react-redux";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 
 
@@ -29,6 +30,7 @@ import {
 import type { RootState } from "@/redux/store";
 import type { Order } from "@/redux/orderSlice";
 import AIAnalytics from "./AIAnalytics";
+import { useOrders } from "@/hooks/useOrders";
 
 
 
@@ -85,6 +87,7 @@ function StatCard({
 // ==========================================
 
 export default function DashboardPanel() {
+  useOrders("partner");
 
   const [activeTab, setActiveTab] =
     useState<"products" | "orders">("products");
@@ -172,7 +175,7 @@ export default function DashboardPanel() {
     )
     .map((order) => ({
       productTitle: order.productTitle,
-      partnerAmount: order.partnerAmount,
+      partnerAmount: order.partnerAmount ?? 0,
       createdAt: order.createdAt,
     })),
 };
@@ -257,6 +260,18 @@ export default function DashboardPanel() {
   analyticsData={analyticsData}
 />
 
+      <div className="-mt-3 flex flex-wrap justify-end gap-5">
+        <Link to="/seller/analytics" className="text-sm font-semibold text-indigo-600 hover:underline">
+          View detailed analytics →
+        </Link>
+        <Link to="/seller/reviews" className="text-sm font-semibold text-indigo-600 hover:underline">
+          Product reviews →
+        </Link>
+        <Link to="/seller/settings" className="text-sm font-semibold text-indigo-600 hover:underline">
+          Seller settings →
+        </Link>
+      </div>
+
 
       {/* =====================================
           PRODUCTS / ORDERS
@@ -327,6 +342,12 @@ export default function DashboardPanel() {
               </button>
 
             </div>
+
+            {activeTab === "orders" && (
+              <Link to="/seller/orders" className="shrink-0 text-sm font-semibold text-indigo-600 hover:underline">
+                View all orders
+              </Link>
+            )}
 
           </div>
 
@@ -445,7 +466,7 @@ export default function DashboardPanel() {
                         >
 
                           <a
-                            href={`/product/${product.slug}`}
+                            href={`/products/${product.slug}`}
                             target="_blank"
                             rel="noopener noreferrer"
                           >
@@ -518,7 +539,7 @@ export default function DashboardPanel() {
                           </p>
 
                           <p className="text-xs text-slate-400 mt-0.5 truncate">
-                            Customer: {order.customerName}
+                            Customer: {order.customerName ?? "Buyer"}
                           </p>
 
                         </div>
@@ -529,7 +550,7 @@ export default function DashboardPanel() {
                         <div className="text-right shrink-0">
 
                           <p className="font-semibold text-sm text-slate-900">
-                            ₹{order.partnerAmount.toFixed(2)}
+                            ₹{(order.partnerAmount ?? 0).toFixed(2)}
                           </p>
 
                           <span

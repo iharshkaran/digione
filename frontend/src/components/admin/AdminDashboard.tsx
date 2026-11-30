@@ -148,8 +148,8 @@ export default function AdminDashboard({
     orders.reduce(
       (total, order) =>
         total +
-        order.partnerAmount +
-        order.adminAmount,
+        (order.partnerAmount ?? 0) +
+        (order.adminAmount ?? 0),
       0
     );
 
@@ -162,7 +162,7 @@ export default function AdminDashboard({
     orders.reduce(
       (total, order) =>
         total +
-        order.adminAmount,
+        (order.adminAmount ?? 0),
       0
     );
 

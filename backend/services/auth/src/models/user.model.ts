@@ -11,6 +11,8 @@ interface ISocialLinks {
 
 interface IPartnerProfile {
 
+    storeName?: string;
+
     slug?: string;
 
     bio?: string;
@@ -39,14 +41,18 @@ interface IPaymentDetails {
 
 export interface IUser extends Document {
 
-    firebaseUid: string;
+    firebaseUid?: string;
+    passwordHash?: string;
+    isEmailVerified: boolean;
 
     name: string;
+
+    avatarUrl?: string;
 
     email: string;
 
 
-    role: "partner" | "admin";
+    role: "buyer" | "partner" | "admin";
 
     partnerProfile?: IPartnerProfile;
 
@@ -71,10 +77,11 @@ const userSchema = new Schema<IUser>(
 
         firebaseUid: {
             type: String,
-            required: true,
-            unique: true,
-            index: true,
         },
+
+        passwordHash: { type: String, select: false },
+
+        isEmailVerified: { type: Boolean, default: true, index: true },
 
 
         name: {
@@ -82,6 +89,8 @@ const userSchema = new Schema<IUser>(
             required: true,
             trim: true,
         },
+
+        avatarUrl: { type: String, default: "", trim: true, maxlength: 2048 },
 
 
         email: {
@@ -97,13 +106,15 @@ const userSchema = new Schema<IUser>(
 
         role: {
             type: String,
-            enum: ["partner", "admin"],
-            default: "partner",
+            enum: ["buyer", "partner", "admin"],
+            default: "buyer",
             index: true,
         },
 
 
         partnerProfile: {
+
+            storeName: { type: String, default: "", trim: true, maxlength: 100 },
 
             slug: {
                 type: String,
@@ -218,6 +229,15 @@ const userSchema = new Schema<IUser>(
         timestamps: true,
     }
 
+);
+
+// A partial unique index ignores missing/null Firebase IDs on email-only accounts.
+userSchema.index(
+    { firebaseUid: 1 },
+    {
+        unique: true,
+        partialFilterExpression: { firebaseUid: { $type: "string" } },
+    }
 );
 
 

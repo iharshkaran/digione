@@ -7,6 +7,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import api from "@/utils/axios";
+import { useDispatch } from "react-redux";
+import type { AppDispatch } from "@/redux/store";
+import { logoutUser } from "@/redux/userSlice";
+import { toast } from "sonner";
 
 import {
   RadioGroup,
@@ -35,6 +40,7 @@ export default function ProfilePanel({
   onCancel,
   saving = false,
 }: ProfilePanelProps) {
+  const dispatch = useDispatch<AppDispatch>();
   
   const [form, setForm] = useState<IUser>(
     partner
@@ -115,6 +121,25 @@ export default function ProfilePanel({
     }));
   };
 
+  const accountAction = async (action: "deactivate" | "delete") => {
+    const prompt = action === "delete"
+      ? "Permanently delete your account? This cannot be undone."
+      : "Deactivate your account? You will be signed out.";
+    if (!window.confirm(prompt)) return;
+    try {
+      const response = action === "delete"
+        ? await api.delete("/api/auth/account")
+        : await api.post("/api/auth/account/deactivate");
+      if (response.data.success) {
+        dispatch(logoutUser());
+        toast.success(response.data.message);
+        window.location.assign("/");
+      }
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message ?? "Could not update your account.");
+    }
+  };
+
   return (
     <div className="mx-auto max-w-3xl px-8 py-10">
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -135,7 +160,7 @@ export default function ProfilePanel({
       variant="outline"
       onClick={() =>
         window.open(
-          `/profile/${partner.partnerProfile?.slug}`,
+          `/creators/${partner.partnerProfile?.slug}`,
           "_blank",
           "noopener,noreferrer"
         )
@@ -206,7 +231,7 @@ export default function ProfilePanel({
               </Label>
               <div className="flex items-center rounded-md border bg-white overflow-hidden focus-within:ring-1 focus-within:ring-indigo-500">
                 <span className="pl-3 text-sm text-slate-400 whitespace-nowrap">
-                  sellora.ai/profile/
+                  sellora.ai/creators/
                 </span>
                 <Input
                   id="profileSlug"
@@ -573,6 +598,15 @@ export default function ProfilePanel({
                 : "Save & Continue"}
             </Button>
           </div>
+
+          <section className="space-y-3 border-t border-red-100 pt-6">
+            <h2 className="text-lg font-semibold text-red-700">Account controls</h2>
+            <p className="text-sm text-slate-500">Deactivate your account temporarily or permanently delete it.</p>
+            <div className="flex flex-wrap gap-3">
+              <Button variant="outline" onClick={() => accountAction("deactivate")}>Deactivate account</Button>
+              <Button variant="destructive" onClick={() => accountAction("delete")}>Delete account</Button>
+            </div>
+          </section>
 
         </CardContent>
       </Card>

@@ -14,6 +14,7 @@ import EditProductForm from "../product/Editproductform";
 import api from "@/utils/axios";
 import CompleteProfile from "./CompleteProfile";
 import { toast } from "sonner";
+import { useLocation, useNavigate } from "react-router-dom";
 
 
 type View =
@@ -23,6 +24,8 @@ type View =
 
 
 export default function Productspanel() {
+    const location = useLocation();
+    const navigate = useNavigate();
 
     // ==========================================
     // REDUX PARTNER
@@ -184,6 +187,23 @@ export default function Productspanel() {
 
     }, []);
 
+    useEffect(() => {
+        if (location.pathname.endsWith("/new")) {
+            setView("create");
+            return;
+        }
+        const editMatch = location.pathname.match(/\/seller\/products\/([^/]+)\/edit$/);
+        if (editMatch) {
+            const product = products.find((item) => item._id === editMatch[1]);
+            if (product) {
+                setSelectedProduct(product);
+                setView("edit");
+            }
+            return;
+        }
+        if (location.pathname === "/seller/products") setView("list");
+    }, [location.pathname, products]);
+
 
     // ==========================================
     // BACK TO LIST
@@ -194,6 +214,7 @@ export default function Productspanel() {
         setSelectedProduct(null);
 
         setView("list");
+        navigate("/seller/products");
 
     };
 
@@ -261,6 +282,7 @@ export default function Productspanel() {
         setSelectedProduct(product);
 
         setView("edit");
+        navigate(`/seller/products/${product._id}/edit`);
 
     };
 
@@ -443,9 +465,10 @@ export default function Productspanel() {
 
                     products={products}
 
-                    onCreateClick={() =>
-                        setView("create")
-                    }
+                    onCreateClick={() => {
+                        setView("create");
+                        navigate("/seller/products/new");
+                    }}
 
                     onEditClick={
                         handleEditClick

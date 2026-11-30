@@ -57,6 +57,10 @@ export const isAuth = async (
 
 
         req.user = JSON.parse(session) as IUserSession;
+        if (await redis.get(`account:disabled:${req.user.userId}`)) {
+            await redis.del(`session:${sessionId}`);
+            return res.status(403).json({ success: false, message: "This account is deactivated." });
+        }
 
 
         next();
@@ -78,4 +82,16 @@ export const isAuth = async (
 
     }
 
+};
+
+export const optionalAuth = async (req: Request, _res: Response, next: NextFunction) => {
+    const sessionId = req.cookies?.session;
+    if (!sessionId) return next();
+    try {
+        const session = await redis.get(`session:${sessionId}`);
+        if (session) req.user = JSON.parse(session) as IUserSession;
+    } catch (error) {
+        console.error("Optional session lookup failed:", error);
+    }
+    next();
 };
